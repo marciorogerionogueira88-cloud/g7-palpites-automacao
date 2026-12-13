@@ -1,1 +1,0 @@
-.github/workflows/g7-videos.yml
