@@ -1,1 +1,82 @@
 .github/workflows/g7-videos.ymlg7-videos.yml.
+
+name: G7 PALPITES - Videos Diarios
+
+on:
+  schedule:
+    # Video da manha - 08:00 horario de Brasilia
+    - cron: "0 11 * * *"
+    # Video da noite - 20:00 horario de Brasilia
+    - cron: "0 23 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preparar-videos:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Preparar ambiente
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests
+
+      - name: Gerar pauta do G7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p publicacoes
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          agora = datetime.now(ZoneInfo("America/Sao_Paulo"))
+          hora = agora.hour
+
+          tipo = "JOGOS E PALPITES DO DIA" if hora < 14 else "RESULTADOS E DESTAQUES"
+
+          pauta = {
+              "projeto": "G7 PALPITES",
+              "data": agora.strftime("%d/%m/%Y"),
+              "tipo": tipo,
+              "formato": "vertical 9:16",
+              "narracao": "voz masculina",
+              "status": "AGUARDANDO APROVACAO",
+              "instrucoes": [
+                  "Criar video profissional",
+                  "Usar identidade visual preta e dourada",
+                  "Apresentar jogos e informacoes verificadas",
+                  "Nao inventar resultados ou palpites",
+                  "Preparar para Instagram, TikTok, YouTube Shorts e Facebook",
+                  "Aguardar aprovacao humana antes de publicar"
+              ]
+          }
+
+          nome = agora.strftime("%Y-%m-%d-%H%M") + ".json"
+          caminho = os.path.join("publicacoes", nome)
+
+          with open(caminho, "w", encoding="utf-8") as arquivo:
+              json.dump(pauta, arquivo, ensure_ascii=False, indent=2)
+
+          print("Pauta G7 criada:", caminho)
+          PY
+
+      - name: Salvar pauta para aprovacao
+        run: |
+          git config user.name "G7 PALPITES Bot"
+          git config user.email "bot@g7palpites.local"
+          git add publicacoes/
+          git diff --cached --quiet || git commit -m "Preparar pauta diaria G7 PALPITES"
+          git push
